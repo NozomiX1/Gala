@@ -6,11 +6,7 @@ struct GalaApp: App {
     @State private var library = LibraryViewModel()
     @State private var gameVM = GameViewModel()
 
-    private let updaterController = SPUStandardUpdaterController(
-        startingUpdater: true,
-        updaterDelegate: nil,
-        userDriverDelegate: nil
-    )
+    private let appUpdater = AppUpdater()
 
     init() {
         // Keep macOS's slim overlay scrollbars from the very first frame (scoped to Gala's own defaults domain)
@@ -25,7 +21,7 @@ struct GalaApp: App {
         .defaultSize(width: 1100, height: 720)
         .commands {
             CommandGroup(after: .appInfo) {
-                CheckForUpdatesCommand(updater: updaterController.updater)
+                CheckForUpdatesCommand(updater: appUpdater.updater)
             }
             CommandGroup(replacing: .newItem) {
                 Button("添加游戏…") {
@@ -37,7 +33,7 @@ struct GalaApp: App {
         }
 
         Settings {
-            SettingsView(library: library, updater: updaterController.updater)
+            SettingsView(library: library, updater: appUpdater.updater)
         }
     }
 }

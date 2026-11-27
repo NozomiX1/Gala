@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### 更新摘要
+- 改进：应用内检查更新现在支持国内镜像瞬态断连重试与自动回退 GitHub 更新源，不再因偶发 DNS 解析波动或 Cloudflare 瞬时断开而直接弹出「更新错误」。
+
+### Changed
+- Added `UpdateFeedFallback` (in `GalaKit`) and `AppUpdater` (Sparkle delegate + `SPUUserDriver` wrapper) so in-app update checks try the `gala.feng7.cn` mirror first, retry once on transient TLS/connection drops, and transparently fall back to GitHub Releases' `appcast.xml` on DNS, timeout, HTTP, or signature failures without flashing an error alert.
+
 ## [2.4.0] - 2026-11-27
 
 ### 更新摘要

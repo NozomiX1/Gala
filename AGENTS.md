@@ -62,7 +62,7 @@ Read `docs/runtime-lessons.md` before changing a profile or debugging playback, 
 - Set the version in `project.yml` and move the `[Unreleased]` changelog entries under a `## [X.Y.Z] - date` heading.
 - `scripts/release.sh` builds `dist/Gala.dmg` and the signed `dist/appcast.xml` locally.
 - Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`: it tests, builds, publishes the DMG and GitHub-pointed `appcast.xml` to GitHub Releases, and (when `R2_*` repository secrets are set) mirrors `Gala.dmg` and `appcast-mirror.xml` to `https://gala.feng7.cn/releases/`. The tag must match the version in `project.yml`.
-- Installed copies from 2.0–2.3.0 read GitHub's `releases/latest/download/appcast.xml`, while newer copies read `https://gala.feng7.cn/releases/latest/appcast.xml`; every release must carry both feeds (signed with the same EdDSA key). Keep the `vX.Y.Z` tag format and the `.dmg` asset on GitHub too: the 1.x update check finds new versions through them.
+- Installed copies from 2.0–2.3.0 read GitHub's `releases/latest/download/appcast.xml`, while 2.3.1+ read `https://gala.feng7.cn/releases/latest/appcast.xml` (with automatic fallback to GitHub's feed via `AppUpdater` / `UpdateFeedFallback`); every release must carry both feeds (signed with the same EdDSA key). Keep the `vX.Y.Z` tag format and the `.dmg` asset on GitHub too: the 1.x update check finds new versions through them.
 - Updates are signed with a Sparkle EdDSA key. The private key lives in the maintainer's login keychain (account `gala`) and in the `SPARKLE_PRIVATE_KEY` repository secret; the public key is in `project.yml`. Never replace the key pair: copies already installed would reject every later update.
 
 ## Verification
