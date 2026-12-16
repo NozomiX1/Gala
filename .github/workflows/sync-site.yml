@@ -1,0 +1,32 @@
+name: Deploy Site to R2
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'docs/compatibility.md'
+      - 'scripts/sync-site-to-r2.sh'
+      - 'scripts/r2-upload.sh'
+      - '.github/workflows/sync-site.yml'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Upload site to Cloudflare R2
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          if [ -z "${R2_ACCESS_KEY_ID:-}" ]; then
+            echo "::error::R2 secrets are not configured"
+            exit 1
+          fi
+          scripts/sync-site-to-r2.sh

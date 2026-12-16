@@ -1,0 +1,1097 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gala — macOS 上的 Galgame 启动器</title>
+  <meta name="description" content="macOS 原生 Galgame 启动器。添加游戏，配置环境，点击启动。Wine、字体与运行环境由 Gala 统一管理，国内直连下载，免费开源。">
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <meta property="og:title" content="Gala — macOS 上的 Galgame 启动器">
+  <meta property="og:description" content="添加游戏，配置环境，点击启动。支持 Apple Silicon Mac，免费开源，国内直连下载。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://gala.feng7.cn/">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #fbfbfd;
+      --bg-elevated: #ffffff;
+      --bg-subtle: #f3f3f6;
+      --bg-nav: rgba(251, 251, 253, 0.78);
+      --border: rgba(0, 0, 0, 0.08);
+      --border-strong: rgba(0, 0, 0, 0.14);
+      --text: #1d1d1f;
+      --text-secondary: #515154;
+      --text-muted: #6e6e73;
+      --accent: #0071e3;
+      --accent-hover: #0077ed;
+      --accent-text: #ffffff;
+      --brand: #d92b2b;
+      --brand-soft: rgba(217, 43, 43, 0.09);
+      --warn-bg: rgba(217, 119, 6, 0.07);
+      --warn-border: rgba(217, 119, 6, 0.22);
+      --warn-text: #92400e;
+      --code-bg: #f1f2f5;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+      --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.06);
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-pill: 999px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+      --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0c0c0e;
+        --bg-elevated: #151518;
+        --bg-subtle: #1d1d22;
+        --bg-nav: rgba(12, 12, 14, 0.78);
+        --border: rgba(255, 255, 255, 0.09);
+        --border-strong: rgba(255, 255, 255, 0.16);
+        --text: #f5f5f7;
+        --text-secondary: #c7c7cc;
+        --text-muted: #8e8e93;
+        --accent: #0a84ff;
+        --accent-hover: #2994ff;
+        --accent-text: #ffffff;
+        --brand: #f04848;
+        --brand-soft: rgba(240, 72, 72, 0.14);
+        --warn-bg: rgba(245, 158, 11, 0.10);
+        --warn-border: rgba(245, 158, 11, 0.26);
+        --warn-text: #fbbf24;
+        --code-bg: #1c1c21;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+        --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 15.5px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Navigation */
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--bg-nav);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-inner {
+      height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .nav-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--text);
+      font-weight: 600;
+      font-size: 16px;
+      letter-spacing: -0.01em;
+    }
+
+    .nav-brand:hover {
+      text-decoration: none;
+    }
+
+    .nav-brand img {
+      width: 24px;
+      height: 24px;
+      display: block;
+      border-radius: 6px;
+      background: #ffffff;
+      padding: 2px;
+      box-shadow: 0 0 0 1px var(--border);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 14px;
+    }
+
+    .nav-links a {
+      color: var(--text-secondary);
+      transition: color 0.15s ease;
+    }
+
+    .nav-links a:hover {
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .nav-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 30px;
+      padding: 0 14px;
+      border-radius: var(--radius-pill);
+      background: var(--accent);
+      color: var(--accent-text) !important;
+      font-size: 13px;
+      font-weight: 500;
+      transition: background 0.15s ease;
+    }
+
+    .nav-cta:hover {
+      background: var(--accent-hover);
+      text-decoration: none;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 64px 0 40px;
+      text-align: center;
+    }
+
+    .hero-icon {
+      width: 84px;
+      height: 84px;
+      margin: 0 auto 20px;
+      border-radius: 22px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-md);
+      display: grid;
+      place-items: center;
+      padding: 12px;
+    }
+
+    .hero-icon img {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .hero h1 {
+      margin: 0 0 14px;
+      font-size: clamp(1.75rem, 4.8vw, 3.25rem);
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+    }
+
+    .hero-subtitle {
+      margin: 0 auto 28px;
+      max-width: 580px;
+      font-size: clamp(1rem, 2vw, 1.18rem);
+      line-height: 1.6;
+      color: var(--text-secondary);
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .btn-primary,
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 46px;
+      padding: 0 24px;
+      border-radius: var(--radius-pill);
+      font-size: 15px;
+      font-weight: 600;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-text);
+      box-shadow: 0 2px 10px rgba(0, 113, 227, 0.25);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      text-decoration: none;
+    }
+
+    .btn-primary:active,
+    .btn-secondary:active {
+      transform: scale(0.985);
+    }
+
+    .btn-secondary {
+      background: var(--bg-elevated);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      font-weight: 500;
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-subtle);
+      text-decoration: none;
+    }
+
+    .btn-version {
+      font-weight: 500;
+      opacity: 0.88;
+      font-size: 13.5px;
+    }
+
+    .hero-meta {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px 14px;
+    }
+
+    .hero-meta span {
+      white-space: nowrap;
+    }
+
+    /* Interactive Screenshot Showcase */
+    .showcase {
+      margin: 34px auto 0;
+      max-width: 920px;
+    }
+
+    .showcase-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1600 / 1098;
+      overflow: hidden;
+    }
+
+    .showcase-slide {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+
+    .showcase-slide.is-active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .showcase-controls {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      gap: 2px;
+    }
+
+    .segmented button {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 500;
+      padding: 6px 16px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .segmented button:hover {
+      color: var(--text);
+    }
+
+    .segmented button[aria-selected="true"] {
+      background: var(--bg-elevated);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .showcase-caption {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--text-muted);
+      min-height: 22px;
+    }
+
+    /* Sections */
+    .section {
+      padding: 72px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .section-head {
+      max-width: 660px;
+      margin-bottom: 34px;
+    }
+
+    .section-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--brand);
+      letter-spacing: 0.02em;
+      margin-bottom: 8px;
+    }
+
+    .section-head h2 {
+      margin: 0 0 10px;
+      font-size: clamp(1.45rem, 3vw, 1.95rem);
+      font-weight: 700;
+      line-height: 1.22;
+      letter-spacing: -0.025em;
+    }
+
+    .section-head p {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 15px;
+    }
+
+    /* Feature Grid */
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px 26px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 14.5px;
+      color: var(--text-secondary);
+      line-height: 1.65;
+    }
+
+    /* Install Steps */
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 12px;
+    }
+
+    .gatekeeper-box {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      border-radius: var(--radius-lg);
+      padding: 20px 24px;
+    }
+
+    .gatekeeper-title {
+      margin: 0 0 8px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--warn-text);
+    }
+
+    .gatekeeper-box p {
+      margin: 0 0 12px;
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    .cmd-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-width: 0;
+      max-width: 100%;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 12px 10px 14px;
+    }
+
+    .cmd-row code {
+      min-width: 0;
+      flex: 1 1 auto;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--text);
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .copy-btn {
+      flex: 0 0 auto;
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 5px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      background: var(--bg-elevated);
+    }
+
+    /* Compatibility Table */
+    .compat-wrap {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow-x: auto;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .compat-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14.5px;
+    }
+
+    .compat-table th,
+    .compat-table td {
+      text-align: left;
+      padding: 13px 20px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .compat-table thead th {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+    }
+
+    .compat-table tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .profile-pill {
+      display: inline-block;
+      font-size: 12.5px;
+      padding: 2px 9px;
+      border-radius: var(--radius-pill);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .compat-note {
+      margin: 14px 0 0;
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+
+    /* Release Notes */
+    .release-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px 26px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .release-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .release-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .release-badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: var(--radius-pill);
+      background: var(--brand-soft);
+      color: var(--brand);
+    }
+
+    .release-date {
+      font-size: 13px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .release-list {
+      margin: 0;
+      padding-left: 20px;
+      color: var(--text-secondary);
+      font-size: 14.5px;
+    }
+
+    .release-list li + li {
+      margin-top: 8px;
+    }
+
+    .release-list code {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: var(--code-bg);
+      color: var(--text);
+    }
+
+    /* Footer */
+    .footer {
+      border-top: 1px solid var(--border);
+      padding: 34px 0 48px;
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 24px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+    }
+
+    .footer-links a {
+      color: var(--text-secondary);
+    }
+
+    .footer-links a:hover {
+      color: var(--text);
+    }
+
+    @media (max-width: 760px) {
+      .container {
+        padding: 0 18px;
+      }
+
+      .nav-links a:not(.nav-cta) {
+        display: none;
+      }
+
+      .hero {
+        padding: 44px 0 28px;
+      }
+
+      .section {
+        padding: 52px 0;
+      }
+
+      .feature-grid,
+      .steps {
+        grid-template-columns: 1fr;
+      }
+
+      .compat-table th,
+      .compat-table td {
+        padding: 11px 14px;
+      }
+
+      .cmd-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .copy-btn {
+        align-self: flex-end;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="nav-brand" href="#">
+        <img src="assets/icon.png" alt="" width="24" height="24">
+        <span>Gala</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="#features">功能</a>
+        <a href="#install">安装</a>
+        <a href="#compatibility">已验证游戏</a>
+        <a href="https://github.com/NozomiX1/Gala" target="_blank" rel="noopener">GitHub</a>
+        <a class="nav-cta" href="https://gala.feng7.cn/releases/latest/Gala.dmg">下载 DMG</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <div class="hero-icon">
+          <img src="assets/icon.png" alt="Gala 应用图标" width="60" height="60">
+        </div>
+        <h1>macOS 上的 Galgame 启动器</h1>
+        <p class="hero-subtitle">添加游戏，配置环境，点击启动。Wine、字体与常见运行环境由 Gala 统一管理，开箱即用。</p>
+
+        <div class="hero-actions">
+          <a class="btn-primary" id="primary-download" href="https://gala.feng7.cn/releases/latest/Gala.dmg">
+            <span>下载 Gala</span>
+            <span class="btn-version" id="hero-version">v2.5.0 · 5.3 MB</span>
+          </a>
+          <a class="btn-secondary" href="https://github.com/NozomiX1/Gala/releases/latest" target="_blank" rel="noopener">
+            GitHub 备用下载
+          </a>
+        </div>
+
+        <p class="hero-meta">
+          <span>macOS 14+</span>
+          <span>Apple Silicon (M1+)</span>
+          <span>国内直连</span>
+          <span>免费开源</span>
+        </p>
+
+        <div class="showcase" aria-label="界面预览">
+          <div class="showcase-stage">
+            <img class="showcase-slide is-active" data-slide="library" src="assets/library.webp" alt="Gala 封面墙游戏库" width="1600" height="1098">
+            <img class="showcase-slide" data-slide="game" src="assets/game.webp" alt="Gala 游戏详情页" width="1600" height="1143" loading="lazy">
+            <img class="showcase-slide" data-slide="settings" src="assets/run-settings.webp" alt="Gala 运行设置面板" width="1600" height="1143" loading="lazy">
+          </div>
+          <div class="showcase-controls">
+            <div class="segmented" role="tablist" aria-label="切换预览截图">
+              <button type="button" role="tab" aria-selected="true" data-tab="library" data-caption="封面墙游戏库：拖拽游戏文件夹入库，自动匹配 VNDB 封面与游玩时间统计。">游戏库</button>
+              <button type="button" role="tab" aria-selected="false" data-tab="game" data-caption="游戏详情页：展示中文标题、评分、通关时长与汉化信息，一键配置并启动。">游戏页面</button>
+              <button type="button" role="tab" aria-selected="false" data-tab="settings" data-caption="运行设置：按游戏独立切换视频播放方式、DXMT / Mesa OpenGL 渲染与日文转区。">运行设置</button>
+            </div>
+            <p class="showcase-caption" id="showcase-caption">封面墙游戏库：拖拽游戏文件夹入库，自动匹配 VNDB 封面与游玩时间统计。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-eyebrow">核心特性</div>
+          <h2>把折腾 Wine 的细节收进后台</h2>
+          <p>不需要先装虚拟机、Homebrew 或复杂命令行工具，也不修改你原本的游戏文件夹。</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="card">
+            <h3>封面墙与 VNDB 资料</h3>
+            <p>把游戏文件夹或 <code>.exe</code> 拖进窗口即可添加，自动匹配封面、中文标题、开发商、评分、通关时长和官中/汉化情况，并持续记录游玩时间。</p>
+          </article>
+          <article class="card">
+            <h3>共享运行环境与独立开关</h3>
+            <p>Gala 自动管理 Wine、中文字体与常见组件，同类引擎共用同一份环境，不必为每款游戏重复安装。视频解码、DXMT、Mesa OpenGL 和日文转区均可按游戏独立切换。</p>
+          </article>
+          <article class="card">
+            <h3>日志建议与 AI 辅助排障</h3>
+            <p>每次运行自动记录游戏实际加载的图形和视频组件，遇到黑屏或打不开时直接给出可一键采纳的建议；未收录游戏还可一键导出脱敏诊断交给任意 AI 生成配置并预审导入。</p>
+          </article>
+          <article class="card">
+            <h3>国内加速与应用内更新</h3>
+            <p>应用安装包、Wine、字体和扩展组件均优先走国内加速镜像，支持断线续传与完整性校验，镜像异常时自动回退 GitHub；后续版本直接在应用内一键升级。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="install">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-eyebrow">快速上手</div>
+          <h2>三步开始玩</h2>
+          <p>仅支持 Apple Silicon（M1 及以上）芯片，系统需 macOS 14 (Sonoma) 或更高版本。</p>
+        </div>
+
+        <div class="steps">
+          <article class="card">
+            <div class="step-num">1</div>
+            <h3>安装应用</h3>
+            <p>下载 <code>Gala.dmg</code>，打开后把 Gala 拖进「应用程序（Applications）」文件夹。</p>
+          </article>
+          <article class="card">
+            <div class="step-num">2</div>
+            <h3>首次准备环境</h3>
+            <p>打开 Gala 后会自动下载 Wine、中文字体与辅助工具（国内直连）。之后将游戏文件夹拖入窗口添加。</p>
+          </article>
+          <article class="card">
+            <div class="step-num">3</div>
+            <h3>配置并启动</h3>
+            <p>点开游戏封面，点击「配置环境」等待一次初始化完成，之后同类型游戏直接复用，点击「启动」开玩。</p>
+          </article>
+        </div>
+
+        <div class="gatekeeper-box">
+          <p class="gatekeeper-title">首次打开提示「无法验证开发者」或「已损坏」？</p>
+          <p>Gala 是个人免费开源项目，没有购买 Apple 开发者签名。请在「系统设置 → 隐私与安全性」里点「仍要打开」；如果依然拦截或点不动，把 Gala 拖入应用程序后，打开「终端」运行下面这行命令移除隔离属性即可：</p>
+          <div class="cmd-row">
+            <code id="quarantine-cmd">xattr -dr com.apple.quarantine /Applications/Gala.app</code>
+            <button type="button" class="copy-btn" id="copy-cmd-btn">复制命令</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="compatibility">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-eyebrow">诚实说明</div>
+          <h2>已验证的游戏</h2>
+          <p>日系引擎五花八门，同一套 Wine 配置不可能通吃所有作品。下面都是在真机（M1 Pro）上实测过的版本；未列出的游戏也可能直接能跑，跑不起来时可以在「运行设置」里查看建议、拨动开关或导入新配置。</p>
+        </div>
+
+        <div class="compat-wrap">
+          <table class="compat-table">
+            <thead>
+              <tr>
+                <th>游戏</th>
+                <th>运行环境</th>
+              </tr>
+            </thead>
+            <tbody id="compat-body">
+              <tr>
+                <td>ハミダシクリエイティブ凸</td>
+                <td><span class="profile-pill">Artemis（D3D11）</span></td>
+              </tr>
+              <tr>
+                <td>アマカノ3</td>
+                <td><span class="profile-pill">Artemis（D3D11 · 新式视频）</span></td>
+              </tr>
+              <tr>
+                <td>穢翼のユースティア</td>
+                <td><span class="profile-pill">通用</span></td>
+              </tr>
+              <tr>
+                <td>大図書館の羊飼い</td>
+                <td><span class="profile-pill">通用</span></td>
+              </tr>
+              <tr>
+                <td>千恋＊万花</td>
+                <td><span class="profile-pill">通用</span></td>
+              </tr>
+              <tr>
+                <td>ノラと皇女と野良猫ハート（2019 年 Steam 版）</td>
+                <td><span class="profile-pill">通用</span></td>
+              </tr>
+              <tr>
+                <td>D.C.5 ～ダ・カーポ5～</td>
+                <td><span class="profile-pill">通用</span></td>
+              </tr>
+              <tr>
+                <td>Fate/stay night REMASTERED（需在图形渲染中开启 Mesa OpenGL；菜单略卡，退出偶发黑屏需强退）</td>
+                <td><span class="profile-pill">通用</span></td>
+              </tr>
+              <tr>
+                <td>家族計画 ～追憶～</td>
+                <td><span class="profile-pill">家族計画</span></td>
+              </tr>
+              <tr>
+                <td>WHITE ALBUM2</td>
+                <td><span class="profile-pill">Leaf / AQUAPLUS</span></td>
+              </tr>
+              <tr>
+                <td>Summer Pockets REFLECTION BLUE</td>
+                <td><span class="profile-pill">SiglusEngine</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="compat-note">同一部作品的原版、重制版或不同汉化补丁可能是完全不同的程序；带保护壳的汉化 exe 在 Wine 下可能直接闪退，建议尝试原版或官方中文版本。</p>
+      </div>
+    </section>
+
+    <section class="section" id="changelog">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-eyebrow">最新版本</div>
+          <h2>更新摘要</h2>
+        </div>
+
+        <div class="release-card">
+          <div class="release-head">
+            <div class="release-title">
+              <span id="release-version">Gala v2.5.0</span>
+              <span class="release-badge">最新</span>
+            </div>
+            <span class="release-date" id="release-date">2026-12-16</span>
+          </div>
+          <ul class="release-list" id="release-list">
+            <li>新增：运行设置的「图形渲染」开关新增 <strong>Mesa OpenGL</strong> 选项，按需下载 Mesa 26.3.1 运行库并通过轻量符号链接目录注入，解决 macOS 原生 OpenGL 缺少 3.1 及兼容模式导致 <em>Fate/stay night REMASTERED</em> 等游戏无法启动的问题（不修改游戏原目录与共享前缀）。</li>
+            <li>改进：启动日志检测到纯 OpenGL 游戏时，自动给出可一键采纳的切换「Mesa OpenGL」建议。</li>
+            <li>改进：应用内检查更新现在支持国内镜像瞬态断连重试与自动回退 GitHub 更新源，不再因偶发 DNS 解析波动或 Cloudflare 瞬时断开而直接弹出「更新错误」。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>Gala · 开源免费 · 个人业余维护</span>
+      <div class="footer-links">
+        <a href="https://github.com/NozomiX1/Gala" target="_blank" rel="noopener">GitHub 源码</a>
+        <a href="https://github.com/NozomiX1/Gala/releases" target="_blank" rel="noopener">历史版本</a>
+        <a href="https://github.com/NozomiX1/Gala/issues/new/choose" target="_blank" rel="noopener">问题反馈</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      // 1. Screenshot switcher
+      const tabs = document.querySelectorAll('[data-tab]');
+      const slides = document.querySelectorAll('[data-slide]');
+      const caption = document.getElementById('showcase-caption');
+
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const target = tab.getAttribute('data-tab');
+          tabs.forEach((t) => t.setAttribute('aria-selected', t === tab ? 'true' : 'false'));
+          slides.forEach((s) => s.classList.toggle('is-active', s.getAttribute('data-slide') === target));
+          if (caption) caption.textContent = tab.getAttribute('data-caption') || '';
+        });
+      });
+
+      // 2. Copy quarantine command
+      const copyBtn = document.getElementById('copy-cmd-btn');
+      const cmdEl = document.getElementById('quarantine-cmd');
+      if (copyBtn && cmdEl) {
+        copyBtn.addEventListener('click', async () => {
+          const text = cmdEl.textContent.trim();
+          try {
+            await navigator.clipboard.writeText(text);
+          } catch (_) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+          }
+          copyBtn.textContent = '已复制';
+          setTimeout(() => { copyBtn.textContent = '复制命令'; }, 2000);
+        });
+      }
+
+      // 3. Safely append inline markdown (**bold**, *italic*, `code`) without innerHTML
+      function appendInlineMarkdown(parent, text) {
+        const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
+        let lastIndex = 0;
+        let match;
+        while ((match = pattern.exec(text)) !== null) {
+          if (match.index > lastIndex) {
+            parent.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+          }
+          const token = match[0];
+          let node;
+          if (token.startsWith('**')) {
+            node = document.createElement('strong');
+            node.textContent = token.slice(2, -2);
+          } else if (token.startsWith('`')) {
+            node = document.createElement('code');
+            node.textContent = token.slice(1, -1);
+          } else {
+            node = document.createElement('em');
+            node.textContent = token.slice(1, -1);
+          }
+          parent.appendChild(node);
+          lastIndex = pattern.lastIndex;
+        }
+        if (lastIndex < text.length) {
+          parent.appendChild(document.createTextNode(text.slice(lastIndex)));
+        }
+      }
+
+      function formatBytes(bytes) {
+        if (!Number.isFinite(bytes) || bytes <= 0) return '';
+        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+      }
+
+      // 4. Sync latest version, size, and Chinese release summary from same-origin appcast.xml
+      fetch('/releases/latest/appcast.xml', { cache: 'no-cache' })
+        .then((res) => (res.ok ? res.text() : Promise.reject()))
+        .then((xmlText) => {
+          const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+          const item = doc.querySelector('item');
+          if (!item) return;
+
+          const versionEl = item.getElementsByTagName('sparkle:shortVersionString')[0] || item.querySelector('title');
+          const version = versionEl ? versionEl.textContent.trim() : '';
+          const enclosure = item.querySelector('enclosure');
+          const length = enclosure ? Number(enclosure.getAttribute('length')) : 0;
+          const pubDateEl = item.querySelector('pubDate');
+          const descEl = item.querySelector('description');
+
+          if (version) {
+            const heroVersion = document.getElementById('hero-version');
+            const releaseVersion = document.getElementById('release-version');
+            const sizeText = formatBytes(length);
+            if (heroVersion) heroVersion.textContent = sizeText ? `v${version} · ${sizeText}` : `v${version}`;
+            if (releaseVersion) releaseVersion.textContent = `Gala v${version}`;
+          }
+
+          if (pubDateEl) {
+            const d = new Date(pubDateEl.textContent.trim());
+            if (!Number.isNaN(d.getTime())) {
+              const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+              const releaseDate = document.getElementById('release-date');
+              if (releaseDate) releaseDate.textContent = iso;
+            }
+          }
+
+          if (descEl) {
+            const md = descEl.textContent || '';
+            const lines = md.split(/\r?\n/);
+            let inSummary = false;
+            const bullets = [];
+            for (const raw of lines) {
+              const line = raw.trim();
+              if (line.startsWith('### ')) {
+                if (inSummary) break;
+                if (line.includes('更新摘要')) inSummary = true;
+                continue;
+              }
+              if (inSummary && line.startsWith('- ')) {
+                bullets.push(line.slice(2).trim());
+              }
+            }
+            const listEl = document.getElementById('release-list');
+            if (listEl && bullets.length > 0) {
+              listEl.replaceChildren();
+              for (const b of bullets) {
+                const li = document.createElement('li');
+                appendInlineMarkdown(li, b);
+                listEl.appendChild(li);
+              }
+            }
+          }
+        })
+        .catch(() => {});
+
+      // 5. Sync verified games table from same-origin compat.json when hosted on R2
+      fetch('/compat.json', { cache: 'no-cache' })
+        .then((res) => (res.ok ? res.json() : Promise.reject()))
+        .then((rows) => {
+          if (!Array.isArray(rows) || rows.length === 0) return;
+          const tbody = document.getElementById('compat-body');
+          if (!tbody) return;
+          tbody.replaceChildren();
+          for (const row of rows) {
+            if (!row || typeof row.game !== 'string' || typeof row.profile !== 'string') continue;
+            const tr = document.createElement('tr');
+            const tdGame = document.createElement('td');
+            tdGame.textContent = row.game;
+            const tdProfile = document.createElement('td');
+            const pill = document.createElement('span');
+            pill.className = 'profile-pill';
+            pill.textContent = row.profile;
+            tdProfile.appendChild(pill);
+            tr.append(tdGame, tdProfile);
+            tbody.appendChild(tr);
+          }
+        })
+        .catch(() => {});
+    })();
+  </script>
+</body>
+</html>
