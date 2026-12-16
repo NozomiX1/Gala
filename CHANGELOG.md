@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-16
+
 ### 更新摘要
 - 新增：运行设置的「图形渲染」开关新增 **Mesa OpenGL** 选项，按需下载 Mesa 26.3.1 运行库并通过轻量符号链接目录注入，解决 macOS 原生 OpenGL 缺少 3.1 及兼容模式导致 *Fate/stay night REMASTERED* 等游戏无法启动的问题（不修改游戏原目录与共享前缀）。
 - 改进：启动日志检测到纯 OpenGL 游戏时，自动给出可一键采纳的切换「Mesa OpenGL」建议。
