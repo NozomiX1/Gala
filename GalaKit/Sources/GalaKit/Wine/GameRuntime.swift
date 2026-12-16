@@ -6,6 +6,7 @@ public enum LaunchBlocker: Error, Equatable, LocalizedError, Sendable {
     case wineMissing
     case dxmtMissing
     case mediaFoundationMissing
+    case mesaOpenGLMissing
     case bottleMissing
     case presetOutdated
     case stateUnreadable(String)
@@ -13,7 +14,7 @@ public enum LaunchBlocker: Error, Equatable, LocalizedError, Sendable {
     /// The stored "configured" flag is wrong and the runtime has to be configured again.
     public var requiresReconfiguration: Bool {
         switch self {
-        case .dxmtMissing, .mediaFoundationMissing, .bottleMissing, .presetOutdated: return true
+        case .dxmtMissing, .mediaFoundationMissing, .mesaOpenGLMissing, .bottleMissing, .presetOutdated: return true
         case .notConfigured, .wineMissing, .stateUnreadable: return false
         }
     }
@@ -24,6 +25,7 @@ public enum LaunchBlocker: Error, Equatable, LocalizedError, Sendable {
         case .wineMissing: return "Wine 未安装，请先安装。"
         case .dxmtMissing: return "DXMT 图形运行时未配置，请重新配置运行环境。"
         case .mediaFoundationMissing: return "新式视频组件未下载，请重新配置运行环境。"
+        case .mesaOpenGLMissing: return "Mesa OpenGL 图形组件未下载，请重新配置运行环境。"
         case .bottleMissing: return "运行环境不存在或未完成，请重新配置环境。"
         case .presetOutdated: return "运行环境配置已过期，请重新配置环境。"
         case .stateUnreadable(let detail): return "运行环境状态检查失败：\(detail)"
@@ -72,12 +74,15 @@ public struct GameRuntime: Sendable {
             try await bottleManager.createBottle(for: game)
         }
 
-        // A game can ask for DXMT or Media Foundation through its launch switches even when its profile does not.
+        // A game can ask for DXMT, Media Foundation, or Mesa OpenGL through its launch switches even when its profile does not.
         if wineManager.usesDXMTWine(for: game) {
             try await wineManager.ensureDXMTWineVariant { progress("正在下载 DXMT 图形运行时...", $0) }
         }
         if wineManager.usesMediaFoundationRuntime(for: game) {
             try await wineManager.ensureMediaFoundationRuntime { progress("正在下载新式视频组件...", $0) }
+        }
+        if wineManager.usesMesaOpenGL(for: game) {
+            try await wineManager.ensureMesaOpenGLRuntime { progress("正在下载 Mesa OpenGL 图形组件...", $0) }
         }
 
         guard needsBottle || needsPreset else {
@@ -100,6 +105,9 @@ public struct GameRuntime: Sendable {
         }
         if wineManager.usesMediaFoundationRuntime(for: game), !wineManager.isMediaFoundationRuntimeInstalled {
             throw LaunchBlocker.mediaFoundationMissing
+        }
+        if wineManager.usesMesaOpenGL(for: game), !wineManager.isMesaOpenGLRuntimeInstalled {
+            throw LaunchBlocker.mesaOpenGLMissing
         }
 
         let bottleManager = bottleManager
@@ -147,6 +155,23 @@ public struct GameRuntime: Sendable {
         return false
     }
 
+    /// Builds any launch-time overlays (WMV media overlay, GStreamer registry warmup, Mesa OpenGL DLL symlinks)
+    /// and returns the game entry to launch. Shared by the app and `gala-cli`.
+    public func prepareLaunch(
+        for game: Game,
+        progress: @escaping @Sendable (MediaCompatibilityProgress) -> Void
+    ) async throws -> Game {
+        var launchGame = try await prepareMedia(for: game, progress: progress)
+        if wineManager.usesMesaOpenGL(for: game) {
+            guard let mesaRuntime = wineManager.mesaOpenGLRuntime else {
+                throw LaunchBlocker.mesaOpenGLMissing
+            }
+            let manager = MesaOpenGLOverlayManager(overlaysDirectory: wineManager.launchOverlaysDirectory)
+            launchGame = try manager.prepareLaunchGame(for: launchGame, runtime: mesaRuntime)
+        }
+        return launchGame
+    }
+
     /// Builds the media overlay some profiles need and pre-warms the GStreamer registry; returns the game to actually launch.
     public func prepareMedia(
         for game: Game,
@@ -180,7 +205,8 @@ public struct GameRuntime: Sendable {
         let recipe = recipe(for: game)
         let observed = observation(for: game)?.adviceItems(
             usesDXMTWine: wineManager.usesDXMTWine(for: game),
-            usesMediaFoundationRuntime: wineManager.usesMediaFoundationRuntime(for: game)
+            usesMediaFoundationRuntime: wineManager.usesMediaFoundationRuntime(for: game),
+            usesMesaOpenGL: wineManager.usesMesaOpenGL(for: game)
         ) ?? []
         return [recipe?.advice.map { RuntimeAdvice(message: $0) }].compactMap { $0 } + observed
     }

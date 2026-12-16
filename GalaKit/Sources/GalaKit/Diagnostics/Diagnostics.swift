@@ -205,7 +205,7 @@ extension Diagnostics {
             "字段只有这些，写了别的会被拒绝：",
             "  name：名字，必填。base：基于哪个已有的运行环境，写它的 id，也就是上面“运行环境”那一行括号里的名字。notes：说明。",
             "  启动时带上的：dllOverrides（值是 native、builtin、native,builtin 或 disabled）、wine（default 或 dxmt）、",
-            "    environment（环境变量）、launchArguments（给游戏的参数，数组）、locale（例如 ja_JP.UTF-8）。",
+            "    managedComponents（Gala 托管组件，如 mediaFoundation、mesaOpenGL）、environment（环境变量）、launchArguments（给游戏的参数，数组）、locale（例如 ja_JP.UTF-8）。",
             "  装进环境的：components（winetricks 的组件名，数组）、registry（数组，每项有 key、name、type、data）、registryDelete（数组）。",
             "只写你要改的，base 的其余内容会自动继承，不要把它们抄一遍。",
             "要去掉继承来的某一条 DLL 设置或环境变量，把它的值写成 null；组件和注册表去不掉。",

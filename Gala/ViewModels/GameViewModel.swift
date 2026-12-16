@@ -81,7 +81,7 @@ final class GameViewModel {
 
         Task { @MainActor in
             do {
-                let launchGame = try await prepareMediaCompatibilityIfNeeded(for: game, runtime: runtime)
+                let launchGame = try await prepareForLaunch(for: game, runtime: runtime)
 
                 // Now launch the game
                 isRunning = true
@@ -111,9 +111,12 @@ final class GameViewModel {
         }
     }
 
-    private func prepareMediaCompatibilityIfNeeded(for game: Game, runtime: GameRuntime) async throws -> Game {
-        // Checked here as well so other games do not flash the progress view.
-        guard runtime.needsMediaPreparation(for: game) else { return game }
+    private func prepareForLaunch(for game: Game, runtime: GameRuntime) async throws -> Game {
+        // Only show the setup banner when slow media preparation (WMV transcoding or GStreamer indexing) will run;
+        // fast launch-time overlays like Mesa OpenGL symlinks complete in milliseconds without flashing the UI.
+        guard runtime.needsMediaPreparation(for: game) else {
+            return try await runtime.prepareLaunch(for: game) { _ in }
+        }
 
         isSettingUp = true
         setupStatus = "准备媒体兼容缓存..."
@@ -123,7 +126,7 @@ final class GameViewModel {
             setupProgress = nil
         }
 
-        return try await runtime.prepareMedia(for: game) { [weak self] progress in
+        return try await runtime.prepareLaunch(for: game) { [weak self] progress in
             Task { @MainActor in
                 self?.setupStatus = progress.message
                 self?.setupProgress = progress.fraction

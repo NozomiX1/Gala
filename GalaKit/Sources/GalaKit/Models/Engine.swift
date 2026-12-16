@@ -35,6 +35,7 @@ public enum RuntimeProfile: String, Codable, Sendable {
 public enum ManagedRuntimeComponent: String, Sendable {
     case dxmt
     case mediaFoundation
+    case mesaOpenGL
 }
 
 public struct RegistryValue: Equatable, Sendable {

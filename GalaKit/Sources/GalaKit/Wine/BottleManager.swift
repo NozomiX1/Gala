@@ -527,6 +527,18 @@ public final class BottleManager: @unchecked Sendable {
                     )
                 )
             }
+        case .mesaOpenGL:
+            guard let wineManager else { throw WineError.wineNotInstalled }
+            try await wineManager.ensureMesaOpenGLRuntime { progress in
+                progressHandler?(
+                    EnginePresetProgress(
+                        message: "正在下载 Mesa OpenGL 图形组件...",
+                        completedUnitCount: completedUnitCount,
+                        totalUnitCount: totalUnitCount,
+                        currentItemProgress: progress
+                    )
+                )
+            }
         }
     }
 
@@ -737,6 +749,8 @@ public final class BottleManager: @unchecked Sendable {
             return "DXMT 图形运行时"
         case .mediaFoundation:
             return "Media Foundation 媒体运行时"
+        case .mesaOpenGL:
+            return "Mesa OpenGL 图形组件"
         }
     }
 
@@ -1081,6 +1095,8 @@ private extension ManagedRuntimeComponent {
             return "dxmt@v0.80"
         case .mediaFoundation:
             return "gala-mf-runtime@1.1"
+        case .mesaOpenGL:
+            return "gala-mesa@26.3.1"
         }
     }
 }

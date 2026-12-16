@@ -82,6 +82,9 @@ public struct LaunchObservation: Equatable, Sendable {
     /// The Windows Media Player control. Wine's own is a shell that plays nothing.
     public var usesStubMediaPlayer: Bool { modules["wmp.dll"] == "builtin" }
     public var usesMediaFoundation: Bool { loaded("mf.dll", "mfreadwrite.dll") }
+    public var usesOpenGLOnly: Bool {
+        loaded("opengl32.dll") && !loaded("ddraw.dll", "d3d8.dll", "d3d9.dll") && !usesD3D11 && !usesD2D1
+    }
 
     /// One line for a report: which graphics and video paths the game took.
     public var summary: String {
@@ -104,7 +107,11 @@ public struct LaunchObservation: Equatable, Sendable {
     }
 
     /// What the user could try, given what the game used and what it was run with.
-    public func adviceItems(usesDXMTWine: Bool, usesMediaFoundationRuntime: Bool) -> [RuntimeAdvice] {
+    public func adviceItems(
+        usesDXMTWine: Bool,
+        usesMediaFoundationRuntime: Bool,
+        usesMesaOpenGL: Bool = false
+    ) -> [RuntimeAdvice] {
         var items: [RuntimeAdvice] = []
         if let plugin = direct2DDrawPlugin {
             if usesDXMTWine {
@@ -133,6 +140,11 @@ public struct LaunchObservation: Equatable, Sendable {
                 message: "这个游戏用 D3D11 绘制画面。如果画面全黑、花屏或者闪烁，把「图形渲染」换成 DXMT。",
                 action: .init(launchSwitches: [LaunchSwitch.graphics.id: "dxmt"])
             ))
+        } else if usesOpenGLOnly, !usesMesaOpenGL {
+            items.append(RuntimeAdvice(
+                message: "这个游戏用 OpenGL 绘制画面。macOS 原生 OpenGL 版本较旧，如果无法启动、闪退或画面异常，可以把「图形渲染」换成「Mesa OpenGL」。",
+                action: .init(launchSwitches: [LaunchSwitch.graphics.id: "mesa"])
+            ))
         }
         if usesStubMediaPlayer {
             items.append(RuntimeAdvice(
@@ -155,8 +167,16 @@ public struct LaunchObservation: Equatable, Sendable {
     }
 
     /// Plain-text form of `adviceItems`, for diagnostics and acknowledged-advice tracking.
-    public func advice(usesDXMTWine: Bool, usesMediaFoundationRuntime: Bool) -> [String] {
-        adviceItems(usesDXMTWine: usesDXMTWine, usesMediaFoundationRuntime: usesMediaFoundationRuntime)
-            .map(\.message)
+    public func advice(
+        usesDXMTWine: Bool,
+        usesMediaFoundationRuntime: Bool,
+        usesMesaOpenGL: Bool = false
+    ) -> [String] {
+        adviceItems(
+            usesDXMTWine: usesDXMTWine,
+            usesMediaFoundationRuntime: usesMediaFoundationRuntime,
+            usesMesaOpenGL: usesMesaOpenGL
+        )
+        .map(\.message)
     }
 }

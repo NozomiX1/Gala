@@ -1,5 +1,5 @@
 #!/bin/bash
-# Mirrors Gala's GitHub dependency assets (deps-v1/v2/v3) and latest DMG into Cloudflare R2.
+# Mirrors Gala's GitHub dependency assets (deps-v1/v2/v3/v4) and latest DMG into Cloudflare R2.
 # Safe to re-run: skips objects already served by gala.feng7.cn with the same Content-Length unless --force is passed.
 # Required env: R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
 # Optional env: R2_BUCKET (defaults to gala-downloads), MIRROR_BASE_URL (defaults to https://gala.feng7.cn)
@@ -52,5 +52,6 @@ mirror_asset "deps-v1" "cabextract" "ace8ade5fe5ee05c6e2c472df813bd4466917ea44f1
 mirror_asset "deps-v1" "winetricks" "431f82fc74000e6c864409f1d8fb495d696c03928808e3e8acffc45179312a7b"
 mirror_asset "deps-v2" "dxmt-v0.80-builtin.tar.gz" "8f260e36b5739e68f3bad613381441385c4dc7b85b78ba8de653d5a6a264529d"
 mirror_asset "deps-v3" "gala-mf-runtime-1.1-macos.tar.gz" "021f43bea3871e00e8a1bb0eec3e4a112bcc19fc4a3960e5e50df42f5ff94df9"
+mirror_asset "deps-v4" "gala-mesa-26.3.1-win.tar.xz" "31abcae8be05fed81a8a36e6718fedad4d57d5df3a13428c50ac44e552749b36"
 
 echo "All dependency assets mirrored to $MIRROR_BASE_URL."

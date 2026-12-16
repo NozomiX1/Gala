@@ -23,13 +23,15 @@ public final class WineManager: ObservableObject, @unchecked Sendable {
     public var winetricksCacheDirectory: URL { cacheDirectory.appendingPathComponent("winetricks") }
     public var dxmtCacheDirectory: URL { cacheDirectory.appendingPathComponent("dxmt") }
     public var mediaFoundationCacheDirectory: URL { cacheDirectory.appendingPathComponent("media-foundation") }
+    public var mesaOpenGLCacheDirectory: URL { cacheDirectory.appendingPathComponent("mesa-opengl") }
     public var mediaOverlaysDirectory: URL { baseURL.appendingPathComponent("MediaOverlays") }
+    public var launchOverlaysDirectory: URL { baseURL.appendingPathComponent("LaunchOverlays") }
     public var logsDirectory: URL { baseURL.appendingPathComponent("Logs") }
     /// Where users put their own profile files.
     public var profilesDirectory: URL { baseURL.appendingPathComponent("Profiles") }
     private var activeLink: URL { wineDirectory.appendingPathComponent("active") }
     private var managedDirectories: [URL] {
-        [wineDirectory, bottlesDirectory, fontsDirectory, toolsDirectory, cacheDirectory, mediaOverlaysDirectory, profilesDirectory]
+        [wineDirectory, bottlesDirectory, fontsDirectory, toolsDirectory, cacheDirectory, mediaOverlaysDirectory, launchOverlaysDirectory, profilesDirectory]
     }
 
     @Published public var isDownloading = false
@@ -182,6 +184,12 @@ public final class WineManager: ObservableObject, @unchecked Sendable {
     public static let mediaFoundationRuntimeArchiveName = "gala-mf-runtime-1.1-macos.tar.gz"
     public static let mediaFoundationRuntimeSHA256 = "021f43bea3871e00e8a1bb0eec3e4a112bcc19fc4a3960e5e50df42f5ff94df9"
 
+    /// Download URL for Mesa3D Windows OpenGL DLLs (x64/x86 opengl32.dll + libgallium_wgl.dll).
+    public static let mesaOpenGLRuntimeDownloadURL = URL(string: "https://github.com/NozomiX1/Gala/releases/download/deps-v4/gala-mesa-26.3.1-win.tar.xz")!
+    public static let mesaOpenGLRuntimeVersionName = "gala-mesa-26.3.1"
+    public static let mesaOpenGLRuntimeArchiveName = "gala-mesa-26.3.1-win.tar.xz"
+    public static let mesaOpenGLRuntimeSHA256 = "31abcae8be05fed81a8a36e6718fedad4d57d5df3a13428c50ac44e552749b36"
+
     public var fontFileURL: URL {
         fontsDirectory.appendingPathComponent(Self.bundledFontName)
     }
@@ -265,11 +273,44 @@ public final class WineManager: ObservableObject, @unchecked Sendable {
             FileManager.default.fileExists(atPath: libDir.path)
     }
 
+    public var mesaOpenGLRuntimeArchiveURL: URL {
+        mesaOpenGLCacheDirectory
+            .appendingPathComponent(Self.mesaOpenGLRuntimeVersionName)
+            .appendingPathComponent(Self.mesaOpenGLRuntimeArchiveName)
+    }
+
+    public var mesaOpenGLRuntimeDirectory: URL {
+        toolsDirectory
+            .appendingPathComponent("MesaOpenGL")
+            .appendingPathComponent(Self.mesaOpenGLRuntimeVersionName)
+    }
+
+    public var mesaOpenGLRuntime: MesaOpenGLRuntime? {
+        guard isMesaOpenGLRuntimeInstalled else { return nil }
+        return MesaOpenGLRuntime(rootURL: mesaOpenGLRuntimeDirectory)
+    }
+
+    public var isMesaOpenGLRuntimeInstalled: Bool {
+        let fm = FileManager.default
+        let required = [
+            "x64/opengl32.dll",
+            "x64/libgallium_wgl.dll",
+            "x86/opengl32.dll",
+            "x86/libgallium_wgl.dll",
+        ]
+        return required.allSatisfy {
+            fm.fileExists(atPath: mesaOpenGLRuntimeDirectory.appendingPathComponent($0).path)
+        }
+    }
+
     public func isManagedRuntimeReady(for game: Game) -> Bool {
         if usesDXMTWine(for: game), dxmtWineBinaryURL == nil {
             return false
         }
         if usesMediaFoundationRuntime(for: game), !isMediaFoundationRuntimeInstalled {
+            return false
+        }
+        if usesMesaOpenGL(for: game), !isMesaOpenGLRuntimeInstalled {
             return false
         }
         return true
@@ -283,6 +324,11 @@ public final class WineManager: ObservableObject, @unchecked Sendable {
     /// The profile decides, unless the game's Media Foundation switch says otherwise.
     public func usesMediaFoundationRuntime(for game: Game) -> Bool {
         game.usesMediaFoundationRuntime(recipe: profiles.recipe(for: game))
+    }
+
+    /// The profile decides, unless the game's graphics switch says otherwise.
+    public func usesMesaOpenGL(for game: Game) -> Bool {
+        game.usesMesaOpenGL(recipe: profiles.recipe(for: game))
     }
 
     public func wineBinaryURL(for game: Game) -> URL? {
@@ -364,7 +410,7 @@ public final class WineManager: ObservableObject, @unchecked Sendable {
             try FileManager.default.createDirectory(at: extractDir, withIntermediateDirectories: true)
             try extractArchive(mediaFoundationRuntimeArchiveURL, to: extractDir)
 
-            let extractedRoot = try extractedMediaFoundationRuntimeRoot(in: extractDir)
+            let extractedRoot = try extractedRuntimeRoot(in: extractDir, preferredName: Self.mediaFoundationRuntimeVersionName)
             try FileManager.default.createDirectory(
                 at: destinationDir.deletingLastPathComponent(),
                 withIntermediateDirectories: true
@@ -374,6 +420,42 @@ public final class WineManager: ObservableObject, @unchecked Sendable {
                 [.posixPermissions: 0o755],
                 ofItemAtPath: mediaFoundationFFmpegURL.path
             )
+            try? FileManager.default.removeItem(at: extractDir)
+        } catch {
+            try? FileManager.default.removeItem(at: extractDir)
+            try? FileManager.default.removeItem(at: destinationDir)
+            throw error
+        }
+    }
+
+    public func ensureMesaOpenGLRuntime(
+        progressHandler: (@Sendable (Double?) -> Void)? = nil
+    ) async throws {
+        if isMesaOpenGLRuntimeInstalled { return }
+
+        try await downloadVerifiedArchive(
+            from: Self.mesaOpenGLRuntimeDownloadURL,
+            to: mesaOpenGLRuntimeArchiveURL,
+            sha256: Self.mesaOpenGLRuntimeSHA256,
+            description: "正在下载 Mesa OpenGL 图形组件...",
+            progressHandler: progressHandler
+        )
+
+        let destinationDir = mesaOpenGLRuntimeDirectory
+        let extractDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("gala-mesa-runtime-\(UUID().uuidString)")
+
+        do {
+            try? FileManager.default.removeItem(at: destinationDir)
+            try FileManager.default.createDirectory(at: extractDir, withIntermediateDirectories: true)
+            try extractArchive(mesaOpenGLRuntimeArchiveURL, to: extractDir)
+
+            let extractedRoot = try extractedRuntimeRoot(in: extractDir, preferredName: Self.mesaOpenGLRuntimeVersionName)
+            try FileManager.default.createDirectory(
+                at: destinationDir.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try FileManager.default.moveItem(at: extractedRoot, to: destinationDir)
             try? FileManager.default.removeItem(at: extractDir)
         } catch {
             try? FileManager.default.removeItem(at: extractDir)
@@ -429,8 +511,8 @@ public final class WineManager: ObservableObject, @unchecked Sendable {
         }
     }
 
-    private func extractedMediaFoundationRuntimeRoot(in extractDir: URL) throws -> URL {
-        let preferred = extractDir.appendingPathComponent(Self.mediaFoundationRuntimeVersionName)
+    private func extractedRuntimeRoot(in extractDir: URL, preferredName: String) throws -> URL {
+        let preferred = extractDir.appendingPathComponent(preferredName)
         if FileManager.default.fileExists(atPath: preferred.path) {
             return preferred
         }
@@ -446,7 +528,7 @@ public final class WineManager: ObservableObject, @unchecked Sendable {
         }
 
         let stagedRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent("gala-mf-runtime-root-\(UUID().uuidString)")
+            .appendingPathComponent("gala-runtime-root-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: stagedRoot, withIntermediateDirectories: true)
         for item in contents {
             try FileManager.default.moveItem(
@@ -473,7 +555,7 @@ public final class WineManager: ObservableObject, @unchecked Sendable {
     private func extractArchive(_ archive: URL, to destination: URL) throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
-        process.arguments = ["-xzf", archive.path, "-C", destination.path]
+        process.arguments = ["-xf", archive.path, "-C", destination.path]
         try process.run()
         process.waitUntilExit()
 

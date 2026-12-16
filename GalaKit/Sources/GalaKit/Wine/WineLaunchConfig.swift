@@ -55,8 +55,20 @@ public struct WineLaunchConfig: Sendable {
             applyMediaFoundationRuntime(mediaFoundationRuntime, to: &env)
         }
 
+        let usesMesaOpenGL = game.usesMesaOpenGL(recipe: recipe)
+        if usesMesaOpenGL {
+            // Software llvmpipe avoids macOS's missing OpenGL 3.1 / Compatibility Profile and
+            // MoltenVK's current Zink limitations; cap worker threads so menus stay responsive.
+            env["GALLIUM_DRIVER"] = "llvmpipe"
+            env["LP_NUM_THREADS"] = "4"
+        }
+
         // The profile's choices first, then the game's switches and hand-written ones on top.
-        let dllOverrides = (recipe?.preset.dllOverrides ?? [:]).merging(game.launchDLLOverrides) { _, own in own }
+        var baseOverrides = recipe?.preset.dllOverrides ?? [:]
+        if usesMesaOpenGL, baseOverrides["opengl32"] == nil {
+            baseOverrides["opengl32"] = "native,builtin"
+        }
+        let dllOverrides = baseOverrides.merging(game.launchDLLOverrides) { _, own in own }
         if !dllOverrides.isEmpty {
             env["WINEDLLOVERRIDES"] = dllOverrides.sorted { $0.key < $1.key }
                 .map { "\($0.key)=\($0.value)" }.joined(separator: ";")

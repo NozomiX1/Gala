@@ -7,7 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### 更新摘要
+- 新增：运行设置的「图形渲染」开关新增 **Mesa OpenGL** 选项，按需下载 Mesa 26.3.1 运行库并通过轻量符号链接目录注入，解决 macOS 原生 OpenGL 缺少 3.1 及兼容模式导致 *Fate/stay night REMASTERED* 等游戏无法启动的问题（不修改游戏原目录与共享前缀）。
+- 改进：启动日志检测到纯 OpenGL 游戏时，自动给出可一键采纳的切换「Mesa OpenGL」建议。
 - 改进：应用内检查更新现在支持国内镜像瞬态断连重试与自动回退 GitHub 更新源，不再因偶发 DNS 解析波动或 Cloudflare 瞬时断开而直接弹出「更新错误」。
+
+### Added
+- Added `mesa` (「Mesa OpenGL」) option under `LaunchSwitch.graphics` backed by on-demand `deps-v4` (`gala-mesa-26.3.1-win.tar.xz`, x64/x86 `opengl32.dll` + `libgallium_wgl.dll`) and `ManagedRuntimeComponent.mesaOpenGL`.
+- Added `MesaOpenGLOverlayManager` to detect each executable's 32/64-bit PE architecture and inject matching Mesa DLLs via a per-game symlink directory under `LaunchOverlays/<game-id>` with `opengl32=native,builtin`, `GALLIUM_DRIVER=llvmpipe`, and `LP_NUM_THREADS=4`, without modifying user game directories or shared prefixes.
+- Added `LaunchObservation` advice for pure OpenGL games (`usesOpenGLOnly`) suggesting one-click switching to `graphics=mesa`.
 
 ### Changed
 - Added `UpdateFeedFallback` (in `GalaKit`) and `AppUpdater` (Sparkle delegate + `SPUUserDriver` wrapper) so in-app update checks try the `gala.feng7.cn` mirror first, retry once on transient TLS/connection drops, and transparently fall back to GitHub Releases' `appcast.xml` on DNS, timeout, HTTP, or signature failures without flashing an error alert.

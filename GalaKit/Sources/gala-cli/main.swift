@@ -54,7 +54,7 @@ Gala 排查指南（给人和 AI 助手）
 
 按症状判断
   启动就退出、弹出报错    看日志里的 err: 行。提到找不到某个 DLL 时，多半是运行环境缺组件。
-  有声音但画面全黑        图形渲染的问题，和视频播放无关。先试 --switch graphics=dxmt。
+  有声音但画面全黑        图形渲染的问题，和视频播放无关。先试 --switch graphics=dxmt；OpenGL 游戏打不开或闪退可试 --switch graphics=mesa。
   片头或过场动画黑屏、被跳过  视频播放的问题，游戏本体通常还能运行。旧式 DirectShow 视频可先试 --switch video=builtin 或 video=native；使用 Media Foundation（MP4 等）的游戏可试 --switch mediaFoundation=on。
   文字是方框              字体的问题。
   文字是乱码、或因此报错  区域的问题。日文原版游戏需要日文区域。
@@ -80,7 +80,7 @@ Gala 排查指南（给人和 AI 助手）
     { "id": "my-test", "name": "我的试验", "base": "common", "dllOverrides": { "quartz": "builtin" } }
   写了 base 就是继承它的全部，再加上或覆盖这里写的。可用的字段：
     启动时带上、不写进环境的：dllOverrides（值写 null 表示去掉继承来的那一条）、wine（default 或 dxmt）、
-      environment（环境变量）、launchArguments（给游戏的启动参数）、locale（例如 ja_JP.UTF-8）。
+      managedComponents（Gala 托管组件，如 mediaFoundation、mesaOpenGL）、environment（环境变量）、launchArguments（给游戏的启动参数）、locale（例如 ja_JP.UTF-8）。
     装进环境的：components（要装的 Windows 组件，winetricks 的名字）、registry（key、name、type、data）、registryDelete。
     只写了前一类的文件不建新环境，直接用 base 的；写了后一类的，会克隆 base 的环境再加上这些，通常十几秒。
     其余：notes、advice（需要用户自己动手的一件事，会显示在游戏页面和运行设置里）。
@@ -322,7 +322,7 @@ func run() async throws {
 
         let runtime = GameRuntime(wineManager: wineManager)
         let wineBinary = try runtime.wineBinaryForLaunch(game)
-        let launchGame = try await runtime.prepareMedia(for: game) { note($0.message) }
+        let launchGame = try await runtime.prepareLaunch(for: game) { note($0.message) }
         let logFile = try LaunchLog.newURL(gameID: game.id, logsDirectory: wineManager.logsDirectory)
         let process = WineProcess()
         note("已启动，等待游戏退出...")

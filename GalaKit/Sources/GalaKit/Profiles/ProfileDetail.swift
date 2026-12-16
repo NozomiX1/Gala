@@ -78,6 +78,10 @@ extension ProfileStore {
             add("Wine", "带 DXMT 的版本", "wine")
             if isOwn("wine") { ownLaunch += 1 }
         }
+        if recipe.usesMesaOpenGL {
+            add("图形组件", "Mesa OpenGL（llvmpipe）", "managed:mesaOpenGL")
+            if isOwn("managed:mesaOpenGL") { ownLaunch += 1 }
+        }
         for name in recipe.environment.keys.sorted() {
             add("环境变量", "\(name) = \(recipe.environment[name] ?? "")", "env:\(name)")
             if isOwn("env:\(name)") { ownLaunch += 1 }

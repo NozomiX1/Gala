@@ -80,6 +80,7 @@ public struct RuntimeRecipe: Equatable, Sendable {
     public let origins: [String: String]
 
     public var usesMediaFoundation: Bool { preset.managedComponents.contains(.mediaFoundation) }
+    public var usesMesaOpenGL: Bool { preset.managedComponents.contains(.mesaOpenGL) }
     public var usesWMVAudioOverlay: Bool { features.contains(.wmvAudioOverlay) }
 
     /// Changes whenever anything that ends up in the prefix changes, so an edited profile is noticed without a version bump.
@@ -290,7 +291,10 @@ public struct ProfileStore: Sendable {
                 guard let component = ManagedRuntimeComponent(rawValue: name) else {
                     throw ProfileError.unknownManagedComponent(id: link.id, component: name)
                 }
-                if !managed.contains(component) { managed.append(component) }
+                if !managed.contains(component) {
+                    managed.append(component)
+                    origins["managed:\(name)"] = link.id
+                }
             }
             for (dll, mode) in link.dllOverrides ?? [:] {
                 overrides[dll] = mode

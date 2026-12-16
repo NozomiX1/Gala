@@ -32,8 +32,12 @@ public struct LaunchSwitch: Identifiable, Sendable {
     public static let graphics = LaunchSwitch(
         id: "graphics",
         name: "图形渲染",
-        hint: "有声音但画面全黑时试试",
-        options: [Option(id: "dxmt", label: "DXMT"), Option(id: "builtin", label: "Wine 自带")]
+        hint: "有声音但画面全黑，或 OpenGL 游戏无法启动时试试",
+        options: [
+            Option(id: "dxmt", label: "DXMT"),
+            Option(id: "mesa", label: "Mesa OpenGL"),
+            Option(id: "builtin", label: "Wine 自带"),
+        ]
     )
 
     public static let locale = LaunchSwitch(
@@ -67,9 +71,23 @@ extension Game {
     public var forcesDXMTWine: Bool? {
         switch launchSwitches[LaunchSwitch.graphics.id] {
         case "dxmt": true
-        case "builtin": false
+        case "builtin", "mesa": false
         default: nil
         }
+    }
+
+    /// Whether the graphics switch enables or disables Gala's Mesa OpenGL runtime; nil leaves it to the profile.
+    public var forcesMesaOpenGL: Bool? {
+        switch launchSwitches[LaunchSwitch.graphics.id] {
+        case "mesa": true
+        case "dxmt", "builtin": false
+        default: nil
+        }
+    }
+
+    /// Whether this launch should inject Gala's Mesa OpenGL DLLs.
+    public func usesMesaOpenGL(recipe: RuntimeRecipe?) -> Bool {
+        forcesMesaOpenGL ?? (recipe?.usesMesaOpenGL == true)
     }
 
     /// Whether the Media Foundation switch enables or disables Gala's MF runtime; nil leaves it to the profile.
@@ -108,9 +126,14 @@ extension Game {
     public func exportedProfile(base recipe: RuntimeRecipe) -> ProfileFile {
         let overrides = launchDLLOverrides
         let locale = launchLocale(recipe: recipe)
-        let managed: [String]? = (forcesMediaFoundationRuntime == true && !recipe.usesMediaFoundation)
-            ? [ManagedRuntimeComponent.mediaFoundation.rawValue]
-            : nil
+        var managedComponents: [String] = []
+        if forcesMediaFoundationRuntime == true && !recipe.usesMediaFoundation {
+            managedComponents.append(ManagedRuntimeComponent.mediaFoundation.rawValue)
+        }
+        if forcesMesaOpenGL == true && !recipe.usesMesaOpenGL {
+            managedComponents.append(ManagedRuntimeComponent.mesaOpenGL.rawValue)
+        }
+        let managed: [String]? = managedComponents.isEmpty ? nil : managedComponents
         return ProfileFile(
             id: "\(recipe.id)-\(id.uuidString.prefix(8).lowercased())",
             name: "\(title) 的配置",
