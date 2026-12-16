@@ -1,0 +1,33 @@
+name: Sync Dependencies to R2
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Re-upload assets even if already present on the mirror
+        type: boolean
+        default: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Mirror dependency assets to Cloudflare R2
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          if [ -z "${R2_ACCESS_KEY_ID:-}" ]; then
+            echo "::error::R2 secrets are not configured"
+            exit 1
+          fi
+          if [ "${{ inputs.force }}" = "true" ]; then
+            scripts/sync-deps-to-r2.sh --force
+          else
+            scripts/sync-deps-to-r2.sh
+          fi
